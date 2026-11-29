@@ -11,13 +11,15 @@ from typing import Dict, Optional
 import zipfile
 import requests
 
+from src.config import get_settings
 from src.data.schema import DatasetManifest, FileChecksum
 
 logger = logging.getLogger(__name__)
 
-OFFICIAL_ZENODO_URL = "https://zenodo.org/api/records/4595826/files/CUAD_v1.zip/content"
-OFFICIAL_GITHUB_DATA_URL = "https://raw.githubusercontent.com/The-Atticus-Project/cuad/main/data.zip"
-ZENODO_RECORD_URL = "https://doi.org/10.5281/zenodo.4595826"
+_settings = get_settings()
+OFFICIAL_ZENODO_URL = _settings.CUAD_ZENODO_URL
+OFFICIAL_GITHUB_DATA_URL = _settings.CUAD_GITHUB_DATA_URL
+ZENODO_RECORD_URL = _settings.CUAD_ZENODO_RECORD_URL
 
 
 def compute_sha256(file_path: Path, chunk_size: int = 1024 * 1024) -> str:
@@ -108,8 +110,8 @@ def extract_zip(archive_path: Path, extract_to: Path, force: bool = False) -> No
 
 
 def acquire_cuad_dataset(
-    output_dir: Path = Path("data/raw/cuad"),
-    source_url: str = OFFICIAL_ZENODO_URL,
+    output_dir: Optional[Path] = None,
+    source_url: Optional[str] = None,
     force: bool = False,
 ) -> DatasetManifest:
     """Downloads official CUAD v1 dataset, verifies integrity, extracts files, and writes manifest.
@@ -119,7 +121,9 @@ def acquire_cuad_dataset(
     - Records provenance, timestamp, SHA-256 checksums, and license in manifest.json.
     - Documents attribution requirements and SEC EDGAR rights limitations.
     """
-    output_dir = Path(output_dir)
+    settings = get_settings()
+    output_dir = Path(output_dir) if output_dir else (settings.RAW_DATA_DIR / "cuad")
+    source_url = source_url or settings.CUAD_ZENODO_URL
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "manifest.json"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI script to evaluate contract extraction pipelines against CUAD ground truth annotations."""
+"""CLI script to evaluate contract extraction pipelines across CUAD, ContractNLI, ICAT, and Indian datasets."""
 
 import argparse
 import logging
@@ -12,34 +12,49 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.data.loader import CUADLoader
-from src.data.splits import load_splits, filter_documents_by_split
+from src.config import get_settings
+from src.data.adapters import (
+    ContractNLIAdapter,
+    CUADAdapter,
+    CustomIndianAdapter,
+    ICATAdapter,
+)
+from src.data.splits import filter_documents_by_split, load_splits
 from src.evaluation.evaluator import ExtractionEvaluator
 from src.extraction.baseline import RuleBasedBaselineExtractor
+from src.extraction.hybrid_extractor import HierarchicalHybridExtractor
 from src.extraction.llm import LLMExtractor
 
 
 def main():
+    settings = get_settings()
+
     parser = argparse.ArgumentParser(
-        description="Evaluate contract clause extraction against official CUAD annotations."
+        description="Evaluate contract clause extraction across harmonized legal datasets."
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=["cuad", "contract_nli", "icat", "indian"],
+        default="cuad",
+        help="Dataset adapter to evaluate against (default: cuad).",
     )
     parser.add_argument(
         "--data-path",
         type=Path,
-        default=Path("data/raw/cuad/CUAD_v1.json"),
-        help="Path to CUAD dataset (SQuAD JSON or master_clauses.csv). Default: data/raw/cuad/CUAD_v1.json",
+        default=settings.RAW_DATA_DIR / "cuad" / "CUAD_v1" / "CUAD_v1.json",
+        help="Path to dataset file.",
     )
     parser.add_argument(
         "--config-path",
         type=Path,
-        default=Path("configs/cuad_categories.yaml"),
-        help="Path to categories YAML config. Default: configs/cuad_categories.yaml",
+        default=settings.CUAD_CATEGORIES_CONFIG_PATH,
+        help="Path to categories/rules YAML config.",
     )
     parser.add_argument(
         "--extractor",
-        choices=["baseline", "llm"],
+        choices=["baseline", "hybrid", "llm"],
         default="baseline",
-        help="Extractor implementation to benchmark ('baseline' or 'llm'). Default: baseline",
+        help="Extractor implementation ('baseline', 'hybrid', or 'llm'). Default: baseline",
     )
     parser.add_argument(
         "--split",
@@ -50,14 +65,14 @@ def main():
     parser.add_argument(
         "--split-manifest",
         type=Path,
-        default=Path("data/processed/splits.json"),
-        help="Path to split manifest JSON file. Default: data/processed/splits.json",
+        default=settings.PROCESSED_DATA_DIR / "splits.json",
+        help="Path to split manifest JSON file.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("reports/evaluation/cuad"),
-        help="Directory to save evaluation JSON and CSV reports. Default: reports/evaluation/cuad",
+        default=None,
+        help="Directory to save evaluation JSON and CSV reports.",
     )
     parser.add_argument(
         "--max-docs",
@@ -68,8 +83,8 @@ def main():
     parser.add_argument(
         "--iou-thresh",
         type=float,
-        default=0.5,
-        help="Jaccard IoU threshold for evidence span matching (default: 0.5).",
+        default=settings.EVAL_IOU_THRESHOLD,
+        help="Jaccard IoU threshold for evidence span matching.",
     )
     parser.add_argument(
         "-v", "--verbose",
@@ -89,83 +104,96 @@ def main():
         if not is_ok:
             print("\n[ERROR] Model evaluation cannot run because LLM provider is not configured.", file=sys.stderr)
             print(f"Details: {msg}", file=sys.stderr)
-            print("Please configure environment variables (e.g., LLM_PROVIDER, OPENAI_API_KEY) or run with '--extractor baseline'.", file=sys.stderr)
+            print("Configure environment variables in .env or run with '--extractor baseline' / '--extractor hybrid'.", file=sys.stderr)
             sys.exit(1)
+    elif args.extractor == "hybrid":
+        llm = LLMExtractor()
+        is_ok, _ = llm.check_configuration()
+        inner = llm if is_ok else RuleBasedBaselineExtractor()
+        extractor = HierarchicalHybridExtractor(inner_extractor=inner)
     else:
         extractor = RuleBasedBaselineExtractor()
 
-    # 2. Check Data Path
+    # 2. Resolve Data Path
     data_path = args.data_path
-    if not data_path.exists():
-        # Check alternative common locations
+    if not data_path.exists() and args.dataset == "cuad":
         alt_paths = [
-            Path("data/raw/cuad/CUAD_v1/CUAD_v1.json"),
-            Path("data/raw/cuad/test.json"),
-            Path("data/raw/cuad/master_clauses.csv"),
+            settings.RAW_DATA_DIR / "cuad" / "CUAD_v1.json",
+            settings.RAW_DATA_DIR / "cuad" / "CUAD_v1" / "CUAD_v1.json",
+            settings.RAW_DATA_DIR / "cuad" / "test.json",
+            settings.RAW_DATA_DIR / "cuad" / "master_clauses.csv",
         ]
         for ap in alt_paths:
             if ap.exists():
                 data_path = ap
                 print(f"[INFO] Using detected dataset path: {data_path}")
                 break
-        else:
-            print(f"\n[ERROR] CUAD dataset file not found at: {data_path}", file=sys.stderr)
-            print("Run 'python scripts/download_cuad.py' first to acquire the dataset.", file=sys.stderr)
-            sys.exit(1)
 
-    # 3. Load Target Categories
-    import yaml
-    with open(args.config_path, "r", encoding="utf-8") as f:
-        config_data = yaml.safe_load(f)
-    target_categories: List[str] = [c["name"] for c in config_data.get("categories", [])]
-
-    # 4. Load Dataset Documents
-    loader = CUADLoader(target_categories=target_categories, config_path=args.config_path)
-    if data_path.suffix.lower() == ".json":
-        documents = loader.parse_squad_json(data_path, max_documents=args.max_docs)
-    elif data_path.suffix.lower() == ".csv":
-        documents = loader.parse_master_clauses_csv(data_path, max_documents=args.max_docs)
-    else:
-        print(f"[ERROR] Unsupported file extension for dataset: {data_path.suffix}", file=sys.stderr)
+    if not data_path.exists():
+        print(f"\n[ERROR] Dataset file not found at: {data_path}", file=sys.stderr)
         sys.exit(1)
 
+    # 3. Load Target Categories / Rules
+    import yaml
+    with open(args.config_path, "r", encoding="utf-8") as f:
+        config_data = yaml.safe_load(f) or {}
+
+    if "categories" in config_data:
+        target_categories: List[str] = [c["name"] for c in config_data["categories"]]
+    else:
+        target_categories = [r["name"] for r in config_data.get("rules", [])]
+
+    # 4. Load Dataset via Canonical Adapter
+    if args.dataset == "cuad":
+        adapter = CUADAdapter(target_categories=target_categories, config_path=args.config_path)
+    elif args.dataset == "contract_nli":
+        adapter = ContractNLIAdapter()
+    elif args.dataset == "icat":
+        adapter = ICATAdapter()
+    else:
+        adapter = CustomIndianAdapter()
+
+    documents = adapter.load(data_path, max_documents=args.max_docs)
     if not documents:
         print(f"[ERROR] No documents loaded from {data_path}.", file=sys.stderr)
         sys.exit(1)
 
-    # 5. Filter by Split if requested
-    if args.split != "all" and args.split_manifest.exists():
+    # For non-CUAD datasets without explicit --config-path override, infer categories from annotations
+    if args.dataset in {"contract_nli", "icat"}:
+        discovered = sorted({cat for doc in documents.values() for cat in doc.annotations.keys()})
+        if discovered:
+            target_categories = discovered
+
+    # 5. Filter by Split if applicable
+    if args.split != "all" and args.dataset == "cuad" and args.split_manifest.exists():
         print(f"[INFO] Filtering documents using split '{args.split}' from {args.split_manifest}...")
         manifest = load_splits(args.split_manifest)
         documents = filter_documents_by_split(documents, manifest, args.split)
         print(f"[INFO] {len(documents)} documents retained in '{args.split}' split.")
-    elif args.split != "all" and not args.split_manifest.exists():
-        print(f"[WARN] Split manifest {args.split_manifest} not found. Evaluating on all {len(documents)} loaded documents.")
 
     # 6. Run Evaluation
+    output_dir = args.output_dir or (settings.REPORTS_DIR / args.dataset)
     evaluator = ExtractionEvaluator(
         extractor=extractor,
         category_config_path=args.config_path,
         iou_threshold=args.iou_thresh,
     )
 
-    print(f"\nRunning extraction evaluation on {len(documents)} contracts across {len(target_categories)} categories...")
+    print(f"\nRunning {args.extractor} evaluation on {len(documents)} {args.dataset.upper()} contracts across {len(target_categories)} attributes...")
     report = evaluator.evaluate_documents(documents, target_categories)
+    paths = evaluator.save_reports(report, output_dir=output_dir, prefix=f"{args.dataset}_{args.extractor}")
 
-    # 7. Save Reports
-    paths = evaluator.save_reports(report, output_dir=args.output_dir, prefix=f"cuad_{args.extractor}")
-
-    # 8. Print Console Summary
+    # 7. Console Summary
     print("\n" + "=" * 92)
-    print("                      CUAD EXTRACTION BENCHMARK RESULTS")
+    print(f"               {args.dataset.upper()} ({args.extractor.upper()}) EXTRACTION BENCHMARK RESULTS")
     print("=" * 92)
     header = f"{'Category':<35} | {'Prec':<7} | {'Recall':<7} | {'F1':<7} | {'ExactM':<7} | {'IoU':<7} | {'Gold':<5} | {'Pred':<5}"
     print(header)
     print("-" * 92)
 
     for cat_name, cm in report.categories.items():
-        row = (
-            f"{cat_name:<35} | "
+        print(
+            f"{cat_name[:35]:<35} | "
             f"{cm.precision:<7.4f} | "
             f"{cm.recall:<7.4f} | "
             f"{cm.f1:<7.4f} | "
@@ -174,31 +202,14 @@ def main():
             f"{cm.total_gold_instances:<5} | "
             f"{cm.total_predictions:<5}"
         )
-        print(row)
 
     print("-" * 92)
     agg = report.aggregate_metrics
-    print(
-        f"{'--- MACRO AVERAGE ---':<35} | "
-        f"{agg.macro_precision:<7.4f} | "
-        f"{agg.macro_recall:<7.4f} | "
-        f"{agg.macro_f1:<7.4f} | "
-        f"{'-':<7} | {'-':<7} | {'-':<5} | {'-':<5}"
-    )
-    print(
-        f"{'--- MICRO AVERAGE ---':<35} | "
-        f"{agg.micro_precision:<7.4f} | "
-        f"{agg.micro_recall:<7.4f} | "
-        f"{agg.micro_f1:<7.4f} | "
-        f"{'-':<7} | {'-':<7} | {'-':<5} | {'-':<5}"
-    )
+    print(f"{'--- MACRO AVERAGE ---':<35} | {agg.macro_precision:<7.4f} | {agg.macro_recall:<7.4f} | {agg.macro_f1:<7.4f} | {'-':<7} | {'-':<7} | {'-':<5} | {'-':<5}")
+    print(f"{'--- MICRO AVERAGE ---':<35} | {agg.micro_precision:<7.4f} | {agg.micro_recall:<7.4f} | {agg.micro_f1:<7.4f} | {'-':<7} | {'-':<7} | {'-':<5} | {'-':<5}")
     print("=" * 92)
-    print(f"\nEvaluation completed successfully. Reports saved to:")
-    print(f"  JSON Report: {paths['json_report']}")
-    print(f"  CSV Summary: {paths['csv_summary']}")
-    print(f"  Error Log:   {paths['error_examples']}\n")
+    print(f"\nReports saved to:\n  JSON: {paths['json_report']}\n  CSV:  {paths['csv_summary']}\n  Errs: {paths['error_examples']}\n")
 
 
 if __name__ == "__main__":
     main()
-

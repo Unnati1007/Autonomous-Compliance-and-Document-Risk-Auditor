@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -48,6 +48,24 @@ class ExtractionResult(BaseModel):
     source_document_identifier: Optional[str] = Field(
         None,
         description="Unique identifier or filename of the source contract.",
+    )
+    is_verified: bool = Field(
+        default=False,
+        description="True when code programmatically verified evidence verbatim against source text.",
+    )
+    verification_score: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=100.0,
+        description="Fuzzy/exact match score (0-100) from VerbatimCitationVerifier.",
+    )
+    page_number: Optional[int] = Field(
+        default=None,
+        description="1-based page number where the evidence clause was located.",
+    )
+    char_offsets: Optional[Tuple[int, int]] = Field(
+        default=None,
+        description="Exact (start_char, end_char) offset tuple in the contract text.",
     )
     metadata: Dict[str, Any] = Field(
         default_factory=dict,

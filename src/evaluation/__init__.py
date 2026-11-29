@@ -1,4 +1,4 @@
-"""Evaluation metrics, benchmarking runners, and reporting tools."""
+"""Evaluation metrics, benchmarking runners, risk scoring, and reporting tools."""
 
 from src.evaluation.metrics import (
     CategoryMetrics,
@@ -13,6 +13,11 @@ from src.evaluation.evaluator import (
     EvaluationReport,
     ErrorExamples,
 )
+from src.evaluation.risk_scorer import (
+    DeterministicRiskScorer,
+    ContractRiskScore,
+    RiskBreakdownItem,
+)
 
 __all__ = [
     "CategoryMetrics",
@@ -24,5 +29,7 @@ __all__ = [
     "ExtractionEvaluator",
     "EvaluationReport",
     "ErrorExamples",
+    "DeterministicRiskScorer",
+    "ContractRiskScore",
+    "RiskBreakdownItem",
 ]
-

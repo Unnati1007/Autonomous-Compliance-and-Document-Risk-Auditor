@@ -1,0 +1,29 @@
+# Core schemas, settings & CLI
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.1
+PyYAML>=6.0.1
+requests>=2.31.0
+
+# Data & Metrics
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+python-dateutil>=2.9.0
+
+# Database & Vector Persistence
+SQLAlchemy>=2.0.30
+alembic>=1.13.1
+pgvector>=0.3.0
+psycopg2-binary>=2.9.9
+
+# Document Ingestion & Text Extraction
+pdfplumber>=0.11.0
+python-docx>=1.1.0
+
+# Hybrid Retrieval & Verification
+rank-bm25>=0.2.2
+rapidfuzz>=3.9.0
+
+# Testing
+pytest>=8.0.0

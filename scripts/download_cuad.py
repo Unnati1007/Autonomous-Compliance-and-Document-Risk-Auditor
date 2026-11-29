@@ -11,16 +11,18 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.data.downloader import acquire_cuad_dataset, OFFICIAL_ZENODO_URL, OFFICIAL_GITHUB_DATA_URL
+from src.config import get_settings
+from src.data.downloader import acquire_cuad_dataset
 
 
 def main():
+    settings = get_settings()
     parser = argparse.ArgumentParser(description="Download and verify the official CUAD v1 dataset.")
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("data/raw/cuad"),
-        help="Directory to store dataset files (default: data/raw/cuad)",
+        default=settings.RAW_DATA_DIR / "cuad",
+        help="Directory to store dataset files (default from RAW_DATA_DIR in .env)",
     )
     parser.add_argument(
         "--source",
@@ -44,7 +46,7 @@ def main():
     log_level = logging.DEBUG if args.verbose else logging.INFO
     logging.basicConfig(level=log_level, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
-    url = OFFICIAL_ZENODO_URL if args.source == "zenodo" else OFFICIAL_GITHUB_DATA_URL
+    url = settings.CUAD_ZENODO_URL if args.source == "zenodo" else settings.CUAD_GITHUB_DATA_URL
 
     print(f"Starting acquisition of CUAD dataset from {args.source}...")
     print(f"Destination: {args.output_dir.resolve()}")

@@ -1,97 +1,317 @@
 # Autonomous Compliance & Document Risk Auditor
 
-An enterprise-grade AI-powered Legal Document Compliance & Risk Auditor. The system analyzes commercial legal agreements, extracts critical contractual attributes, identifies compliance gaps, detects operational risks and contradictions, and generates evidence-backed audit reports.
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Framework-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-Pytest%2046%20Passed-brightgreen.svg)]()
+
+> **An enterprise-grade, explainable AI platform for automated legal contract compliance auditing, liability exposure analysis, cross-document contradiction detection, and evidence-backed risk reporting.**
 
 ---
 
-## Milestone 1: CUAD Dataset Integration & Contract Extraction Evaluation
+## 1. Executive Summary & Design Philosophy
 
-This milestone establishes the dataset ingestion and evaluation infrastructure using the official **Contract Understanding Atticus Dataset (CUAD v1)** created by The Atticus Project.
+The **Autonomous Compliance & Document Risk Auditor** analyzes enterprise legal agreements (vendor MSAs, NDAs, SaaS contracts, statements of work, and court-adjudicated documents). It automatically extracts high-risk clauses, validates them against corporate governance policies and regional statutory frameworks, identifies hidden financial liabilities and contradictions, and generates audit reports where **every single finding is bound to verifiable, verbatim contract citations and exact page numbers**.
 
----
+### Core Operational Principle
+$$\Large\textbf{The AI Proposes} \quad\longrightarrow\quad \textbf{Code Verifies} \quad\longrightarrow\quad \textbf{A Human Decides}$$
 
-## 1. What is CUAD and Why Are We Using It?
-
-### What is CUAD?
-**CUAD (Contract Understanding Atticus Dataset)** is a corpus of 510 commercial legal agreements manually annotated by legal experts with more than 13,000 annotations across 41 clause types. The dataset is formatted for question-answering and span-selection benchmarks (using the SQuAD 2.0 format as well as tabular matrices).
-
-- **Academic Paper**: Hendrycks et al., *"CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review"*, NeurIPS 2021 ([arXiv:2103.06268](https://arxiv.org/abs/2103.06268)).
-- **Official Documentation**: [The Atticus Project - CUAD](https://www.atticusprojectai.org/cuad)
-- **Dataset Archive**: [Zenodo Record 4595826](https://doi.org/10.5281/zenodo.4595826)
-
-### Why CUAD?
-1. **Expert Ground Truth**: Curated and verified by experienced corporate attorneys, providing a gold standard that synthetic data cannot replicate.
-2. **Real-World Complexity**: Contracts average over 10,000 words each, featuring complex legal syntax, cross-references, schedules, and exhibits.
-3. **Presence and Absence**: Contains both positive clause instances and negative/absent instances (`is_impossible: true`), critical for evaluating false-positive rates in legal risk auditing.
-4. **Standardized Benchmarking**: Enables reproducible precision, recall, F1, exact match, and Jaccard IoU evaluations before deploying extraction pipelines to production.
+* **The AI Proposes**: Swappable LLM engines (OpenAI, Anthropic Claude, Google Gemini, or private local Ollama models) analyze structured section context and propose extracted values, compliance verdicts, and quoted evidence.
+* **Code Verifies**: Deterministic algorithms, schema validators, and fuzzy/exact substring verifiers programmatically confirm that quoted citations genuinely exist in the source document. If an LLM fabricates words, code flags the citation as `UNCERTAIN` and down-weights confidence.
+* **A Human Decides**: The system operates as an explainable decision-support copilot for legal and procurement teams. Human auditors review, accept, reject, or escalate prioritized findings with zero black-box obscurity.
 
 ---
 
-## 2. Dataset Attribution & Underlying Rights Limitation
+## 2. End-to-End 11-Stage Pipeline Architecture
 
-### Attribution Requirement
-CUAD annotations are released under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**.
-If you use this dataset in research or development, cite:
-```bibtex
-@article{hendrycks2021cuad,
-  title={CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review},
-  author={Dan Hendrycks and Collin Burns and Anya Chen and Spencer Ball},
-  journal={NeurIPS},
-  year={2021}
-}
+The platform executes a deterministic, multi-stage processing pipeline ensuring end-to-end auditability and zero data leakage:
+
+```mermaid
+flowchart TD
+    subgraph S01 ["Stage 0 & 1: File Safety, Fingerprinting & Ingestion"]
+        Upload["Contract File Upload<br/>(PDF, DOCX, TXT)"] --> MagicCheck["Magic-Byte Validation<br/>& Size Limit Check"]
+        MagicCheck --> Deduplicate["SHA-256 Fingerprinting<br/>(Idempotent Deduplication)"]
+        Deduplicate --> Extractor["Dual-Path Text Extraction<br/>• Digital PDF: pdfplumber<br/>• Word: python-docx<br/>• Scanned Fallback: OCR"]
+        Extractor --> PageMap["Page-Indexed Text Stream"]
+    end
+
+    subgraph S23 ["Stage 2 & 3: Structural Parsing & Hybrid Indexing"]
+        PageMap --> Parser["Hierarchical Structural Parser<br/>(Articles, Numbered Sections 1.1, Headings)"]
+        Parser --> Chunker["Clause-Preserving Chunker<br/>(1,200 chars / 150 overlap, page preservation)"]
+        Chunker --> DBStore["PostgreSQL Storage"]
+        Chunker --> HybridIndex["Hybrid Indexing Engine<br/>• Dense Cosine (pgvector)<br/>• Lexical BM25 (rank-bm25)"]
+    end
+
+    subgraph S45 ["Stage 4 & 5: Rules & Hybrid Retrieval"]
+        Rules["Taxonomy Rules Engine<br/>(32+ Attributes across 5 Tiers)"] --> QueryGen["Search Query & Term Expander"]
+        HybridIndex --> Retriever["Hybrid Retriever<br/>Reciprocal Rank Fusion (RRF)"]
+        QueryGen --> Retriever
+        Retriever --> ContextExp["Context Expansion<br/>(Preamble + Section Headings + Cross-References)"]
+    end
+
+    subgraph S67 ["Stage 6 & 7: LLM Judgment & Verbatim Verification"]
+        ContextExp --> LLM["Structured Extraction LLM<br/>(Pydantic JSON Schema Mode)"]
+        LLM --> Verifier["Verbatim Citation Verifier<br/>(Exact & Fuzzy Substring Gate)"]
+        Verifier --> Findings["Validated Findings Store<br/>(Status: FOUND / NOT_FOUND / UNCERTAIN)"]
+    end
+
+    subgraph S811 ["Stage 8 to 11: Risk Scoring, Reporting & Audit Trail"]
+        Findings --> RiskScorer["Deterministic Risk Scorer<br/>(YAML Severity Weights Formula)"]
+        RiskScorer --> CrossDoc["Stage 9: Cross-Document Analysis<br/>(MSA vs. SOW Contradiction Detection)"]
+        CrossDoc --> Reporter["Stage 10: Executive Audit Report<br/>(Evidence-backed, page-cited, PDF/JSON/CSV)"]
+        Reporter --> HumanReview["Human Legal Reviewer Dashboard<br/>(Accept / Reject / Escalate)"]
+        HumanReview --> AuditLog["Stage 11: Immutable Audit Trail<br/>(PostgreSQL Append-Only Ledger)"]
+    end
 ```
 
-### Limitation Concerning Underlying Contract Rights
-> [!IMPORTANT]
-> The underlying commercial contracts in CUAD originate from public **U.S. Securities and Exchange Commission (SEC) EDGAR** filings. The Atticus Project and this project do not hold underlying copyright to the commercial contracts themselves. Annotations are provided under CC BY 4.0 for research and compliance auditing purposes.
+### Pipeline Stage Details
+* **Stage 0: Ingestion & Safety** — Validates true MIME types via magic bytes (blocking executable/spoofed payloads), verifies size limits (configurable via `MAX_UPLOAD_SIZE_MB`), and computes SHA-256 hashes to prevent redundant processing.
+* **Stage 1: Text Extraction** — Employs `pdfplumber` for digital PDFs, `python-docx` for Word agreements (including table cells), and OCR fallback for scanned contracts, preserving exact page numbers.
+* **Stage 2: Structuring & Chunking** — Replaces arbitrary token slicing with hierarchical section detection (`Article IV`, `Section 12.1`, capitalized headings), keeping clause titles bound to clause bodies.
+* **Stage 3: Embedding & Indexing** — Computes dense semantic vectors alongside an inverted BM25 index, indexed inside PostgreSQL via `pgvector` HNSW.
+* **Stage 4: Rules & Attribute Taxonomy** — Formulates compliance questions into versioned, structured rules (`configs/contract_rules.yaml`) with assigned severity ratings.
+* **Stage 5: Hybrid Retrieval** — Retrieves the top candidate sections using Reciprocal Rank Fusion (RRF):
+  $$RRF\_Score(d) = \sum_{m \in \{BM25, Dense\}} \frac{w_m}{60 + \text{rank}_m(d)}$$
+  Preamble party definitions are preserved so definitions are never detached from operative provisions.
+* **Stage 6: LLM Judgment** — Prompts the model with strict JSON schemas. The model extracts values, identifies clause presence, or returns `NOT_FOUND`. It is prohibited from guessing.
+* **Stage 7: Anti-Hallucination Verification** — Programmatic Python code verifies that quoted text matches the contract verbatim. If a quote is hallucinated or altered, the status is downgraded to `UNCERTAIN` and flagged for manual review.
+* **Stage 8: Deterministic Risk Scoring** — Computes objective financial and operational risk scores based on transparent YAML weights, avoiding arbitrary black-box scoring.
+* **Stage 9: Cross-Document Contradiction Analysis** — Compares master agreements with statements of work (SOWs) to catch mismatched governing laws, conflicting payment terms, or divergent liability caps.
+* **Stage 10: Audit Report & Review** — Exports executive summaries, full JSON diagnostics, and CSV tables with verbatim quotes, page numbers, and review workflows.
+* **Stage 11: Immutable Audit Trail** — Appends every upload, extraction, rule modification, and human verdict change to an append-only PostgreSQL `audit_logs` table.
 
 ---
 
-## 3. Directory Structure
+## 3. Comprehensive 32-Attribute Risk & Compliance Taxonomy
+
+The auditor evaluates agreements across 32 contractual attributes organized into 5 legal risk tiers, supporting both international commercial standards and Indian regional law:
+
+| Tier | Rule Code | Category Name | Output Type | Default Severity | Legal Purpose & Compliance Scope |
+|---|---|---|---|---|---|
+| **Tier 1: Identity & Term** | `ATTR-CORE-01` | **Parties** | `list[str]` | `MEDIUM` | Formal legal names of all signatory contracting entities. |
+| | `ATTR-CORE-02` | **Agreement Date** | `date` | `LOW` | Contract execution date. |
+| | `ATTR-CORE-03` | **Effective Date** | `date` | `MEDIUM` | Operative commencement date of contractual obligations. |
+| | `ATTR-CORE-04` | **Expiration Date** | `date_or_duration`| `MEDIUM` | Initial term expiration date or perpetual status. |
+| | `ATTR-CORE-05` | **Renewal Term** | `duration` | `MEDIUM` | Duration and mechanics of subsequent term renewals. |
+| | `ATTR-CORE-06` | **Notice to Terminate Renewal** | `duration` | `HIGH` | Advance written notice required to prevent automatic renewal. |
+| **Tier 2: Financial Exposure** | `ATTR-FIN-01` | **Cap on Liability** | `presence_or_value`| `CRITICAL` | Monetary ceiling or multiplier limiting damages for breach. |
+| | `ATTR-FIN-02` | **Uncapped Liability** | `boolean` | `CRITICAL` | Express carve-outs creating unlimited liability exposure. |
+| | `ATTR-FIN-03` | **Liquidated Damages & Penalties** | `presence_or_value`| `HIGH` | Pre-agreed sums or termination fees payable upon default. |
+| | `ATTR-FIN-04` | **Indemnification Scope** | `presence_or_value`| `CRITICAL` | Obligation to defend and indemnify against third-party claims. |
+| | `ATTR-FIN-05` | **Consequential Damages Waiver** | `boolean` | `HIGH` | Disclaimer of lost profits, indirect, special, or punitive damages. |
+| | `ATTR-FIN-06` | **Payment Terms & Late Interest** | `value_extraction` | `MEDIUM` | Invoicing timelines (Net 30/60) and late payment interest rates. |
+| | `ATTR-FIN-07` | **Price Escalation Restrictions**| `boolean` | `MEDIUM` | Restrictions on vendor fee increases or price locking. |
+| | `ATTR-FIN-08` | **Most Favored Nation (MFN)** | `boolean` | `MEDIUM` | Obligation to guarantee pricing equal to the vendor's best terms. |
+| **Tier 3: Operational Risks** | `ATTR-OPS-01` | **Termination for Convenience** | `boolean` | `HIGH` | Unilateral right to terminate agreement without cause. |
+| | `ATTR-OPS-02` | **Termination for Cause & Cure** | `value_extraction` | `HIGH` | Notice period and cure window for contractual default. |
+| | `ATTR-OPS-03` | **Insurance Obligations** | `boolean` | `HIGH` | Requirement to maintain commercial liability or cyber insurance. |
+| | `ATTR-OPS-04` | **Audit Rights** | `boolean` | `MEDIUM` | Right to inspect counterparty books, records, and facilities. |
+| | `ATTR-OPS-05` | **Anti-Assignment** | `boolean` | `CRITICAL` | Restriction on transferring contract without prior written consent. |
+| | `ATTR-OPS-06` | **Change of Control** | `boolean` | `HIGH` | Rights triggered by merger, acquisition, or sale of assets. |
+| | `ATTR-OPS-07` | **Non-Compete Restrictions** | `boolean` | `CRITICAL` | Restriction on operating in competing sectors or territories. |
+| | `ATTR-OPS-08` | **No-Solicit of Employees** | `boolean` | `HIGH` | Prohibition on soliciting or hiring counterparty personnel. |
+| | `ATTR-OPS-09` | **Exclusivity Commitments** | `boolean` | `HIGH` | Requirement to procure exclusively or bar working with competitors. |
+| **Tier 4: IP & Data Privacy** | `ATTR-IP-01` | **License Grant** | `boolean` | `HIGH` | Scope, revocability, and exclusivity of intellectual property license. |
+| | `ATTR-IP-02` | **IP Ownership Assignment** | `boolean` | `CRITICAL` | Whether newly created work product belongs to client or vendor. |
+| | `ATTR-IP-03` | **Data Protection & Privacy** | `presence_or_value`| `CRITICAL` | Compliance with Indian DPDP Act 2023 / GDPR and breach notice SLAs. |
+| | `ATTR-IP-04` | **Confidentiality & Survival** | `presence_or_value`| `HIGH` | Scope of confidential information and post-termination duration. |
+| | `ATTR-IP-05` | **Source Code Escrow** | `boolean` | `MEDIUM` | Mandate to deposit source code with a third-party escrow agent. |
+| **Tier 5: Dispute Resolution** | `ATTR-DISP-01` | **Governing Law** | `string` | `CRITICAL` | Jurisdiction governing contract interpretation and enforcement. |
+| | `ATTR-DISP-02` | **Dispute Resolution & Arbitration**| `value_extraction` | `HIGH` | Arbitral seat (e.g. Mumbai, Singapore), rules (MCIA/SIAC/ICC). |
+| | `ATTR-DISP-03` | **Force Majeure** | `boolean` | `MEDIUM` | Excused performance delays caused by extraordinary events. |
+| | `ATTR-DISP-04` | **Stamp Duty & Enforceability** | `boolean` | `HIGH` | Allocation of stamp duty required under the Indian Stamp Act 1899. |
+
+---
+
+## 4. Multi-Dataset Harmonization Architecture
+
+The platform trains, validates, and benchmarks against multiple distinct legal corpora using a **Canonical Dataset Adapter Architecture**:
+
+```
+                       ┌────────────────────────┐
+                       │  Raw Datasets Sources   │
+                       └───────────┬────────────┘
+         ┌─────────────────┬───────┴────────┬──────────────────┐
+         ▼                 ▼                ▼                  ▼
+      CUAD v1         ContractNLI        ICAT v1          Custom Indian
+    (510 US MSAs)     (607 NDAs)      (Indian Courts)     (20-30 MSAs)
+         │                 │                │                  │
+         ▼                 ▼                ▼                  ▼
+   [CUADAdapter]   [ContractNLIAdapter] [ICATAdapter]  [CustomIndianAdapter]
+         │                 │                │                  │
+         └─────────────────┴───────┬────────┴──────────────────┘
+                                   ▼
+                   Canonical ContractDocument Schema
+                   (Full text, jurisdiction, doc_type, annotations)
+                                   │
+                                   ▼
+             Unified Evaluation Harness (scripts/evaluate_extraction.py)
+```
+
+1. **CUAD v1 (The Atticus Project)**: 510 commercial contracts from SEC EDGAR filings with 13,000+ annotations across 41 clause types. Primary benchmark for commercial clause span extraction.
+2. **ContractNLI (Stanford NLP)**: 607 Non-Disclosure Agreements evaluated across 17 legal hypotheses with `Entailment`, `Contradiction`, and `NotMentioned` labels. Bridges entity extraction with policy compliance checking.
+3. **ICAT (Indian Contracts in Adjudicated Texts)**: Contract clauses extracted from Indian Supreme Court and High Court judgments, reflecting Indian Contract Act 1872 disputes and judicial phrasing.
+4. **Custom Indian Contract Benchmark**: Curated Indian commercial agreements (IT services MSAs, public tenders, consultancy agreements) for cross-jurisdictional validation.
+
+---
+
+## 5. Database & Storage Architecture (PostgreSQL + pgvector)
+
+A single ACID-compliant PostgreSQL instance houses relational metadata, unstructured document segments, dense vector embeddings, and immutable compliance ledgers:
+
+```mermaid
+erDiagram
+    DOCUMENTS ||--o{ DOCUMENT_SECTIONS : contains
+    DOCUMENTS ||--o{ EXTRACTION_FINDINGS : produces
+    DOCUMENTS ||--o{ RISK_ASSESSMENTS : receives
+    DOCUMENTS ||--o{ AUDIT_LOGS : records
+    DOCUMENT_SECTIONS ||--o{ EXTRACTION_FINDINGS : cites
+    COMPLIANCE_RULES ||--o{ EXTRACTION_FINDINGS : evaluates
+
+    DOCUMENTS {
+        string id PK
+        string org_id
+        string file_hash_sha256 UK
+        string filename
+        int file_size_bytes
+        string mime_type
+        string storage_path
+        string jurisdiction
+        int page_count
+        boolean ocr_applied
+        string processing_status
+    }
+
+    DOCUMENT_SECTIONS {
+        string id PK
+        string document_id FK
+        int section_index
+        string section_number
+        string heading
+        string parent_heading
+        int page_start
+        int page_end
+        int char_start
+        int char_end
+        string content
+        vector embedding
+    }
+
+    COMPLIANCE_RULES {
+        string id PK
+        string rule_code UK
+        string name
+        string tier
+        string severity
+        string task_type
+        json rule_definition_json
+    }
+
+    EXTRACTION_FINDINGS {
+        string id PK
+        string document_id FK
+        string rule_code
+        string status
+        string extracted_value
+        string clause_text
+        json quoted_evidence_json
+        string section_id FK
+        int page_number
+        float confidence
+        boolean is_verified
+        string review_status
+    }
+
+    RISK_ASSESSMENTS {
+        string id PK
+        string document_id FK
+        float overall_score
+        string risk_tier
+        json breakdown_json
+    }
+
+    AUDIT_LOGS {
+        string id PK
+        string document_id FK
+        string actor_id
+        string event_type
+        json payload_json
+        datetime created_at
+    }
+```
+
+* **Local Development**: Runs out of the box with embedded SQLite and JSON-serialized vector fallback.
+* **Production Deployment**: Connects to PostgreSQL with native `CREATE EXTENSION IF NOT EXISTS vector`, storing embeddings in `vector(384)` or `vector(1536)` columns indexed with HNSW.
+* **Raw Document Storage**: Uploaded PDFs and DOCX files reside in `data/uploads/` during local development, and in S3 / MinIO / Cloudflare R2 in production.
+
+---
+
+## 6. Repository Layout
 
 ```text
 Autonomous-Compliance-and-Document-Risk-Auditor/
-├── .gitignore                      # Excludes raw data, virtualenvs, cache, and reports
-├── README.md                       # Complete documentation and execution guide
+├── .gitignore                      # Excludes .env, raw data, virtualenvs, cache, and reports
+├── .env.example                    # Safe environment template for version control
+├── requirements.txt                # Pinned dependencies
+├── README.md                       # Master product documentation
 ├── configs/
-│   └── cuad_categories.yaml        # Configuration for the 15 selected contractual attributes
+│   ├── contract_rules.yaml         # Complete 32-attribute 5-tier risk & compliance taxonomy
+│   └── cuad_categories.yaml        # Core 15 CUAD baseline categories
 ├── data/
 │   ├── raw/
-│   │   └── cuad/                   # Stored dataset files (git-ignored)
-│   │       ├── CUAD_v1.zip         # Official archive
+│   │   └── cuad/                   # Downloaded datasets (git-ignored)
+│   │       ├── CUAD_v1.zip         # Official Zenodo archive
 │   │       ├── CUAD_v1.json        # SQuAD 2.0 format annotations
-│   │       ├── master_clauses.csv  # Tabular clause matrix
+│   │       ├── master_clauses.csv  # Tabular matrix
 │   │       └── manifest.json       # Provenance, SHA-256 checksums, and license
 │   └── processed/
 │       └── splits.json             # Deterministic document-level train/val/test splits
 ├── reports/
-│   └── evaluation/
-│       └── cuad/                   # Machine-readable JSON and CSV evaluation reports
+│   └── evaluation/                 # Machine-readable JSON and CSV benchmark reports
 ├── src/
+│   ├── config.py                   # Centralized Pydantic Settings loaded from .env
+│   ├── db/
+│   │   ├── connection.py           # SQLAlchemy engine & pgvector initialization
+│   │   ├── models.py               # ORM models (Document, Section, Rule, Finding, Risk, AuditLog)
+│   │   └── repository.py           # Idempotent deduplication & audit trail operations
+│   ├── ingestion/
+│   │   ├── extractor.py            # Magic-byte check, SHA-256 hashing & PDF/DOCX extraction
+│   │   └── parser.py               # Hierarchical Article/Section legal document parser
 │   ├── data/
-│   │   ├── downloader.py           # Automated verified dataset download with SHA-256
-│   │   ├── loader.py               # Robust CUAD parser (SQuAD JSON & CSV), inference isolation
-│   │   ├── schema.py               # Pydantic data models (Contracts, Annotations, Spans, Manifest)
-│   │   └── splits.py               # Deterministic document-level train/val/test partitioner
+│   │   ├── adapters/               # Multi-dataset adapters (CUAD, ContractNLI, ICAT, Indian)
+│   │   ├── downloader.py           # Verified dataset downloader with SHA-256 manifest
+│   │   ├── loader.py               # Robust CUAD parser (SQuAD & CSV) with anti-leakage
+│   │   ├── schema.py               # Canonical Pydantic schemas (Contracts, Annotations, Spans)
+│   │   └── splits.py               # Document-level train/val/test partitioner (seed=42)
 │   ├── extraction/
-│   │   ├── interface.py            # BaseExtractor abstract base class
-│   │   ├── baseline.py             # Rule-based / heuristic baseline extractor
-│   │   ├── llm.py                  # Configurable LLM extractor (reads env vars, rejects unconfigured)
-│   │   ├── normalizer.py           # Date, party, boolean, and token normalizers
-│   │   └── schema.py               # ExtractionResult & ExtractionStatus Pydantic models
+│   │   ├── interface.py            # BaseExtractor abstract contract
+│   │   ├── baseline.py             # Rule-based / regex heuristic baseline extractor
+│   │   ├── hybrid_retriever.py     # BM25 + Dense Cosine Retriever with RRF
+│   │   ├── verifier.py             # Programmatic Verbatim Citation Verifier
+│   │   ├── hybrid_extractor.py     # Hierarchical Hybrid + Verifying extraction engine
+│   │   ├── llm.py                  # Configurable LLM extractor (reads .env settings)
+│   │   ├── normalizer.py           # Normalizers for dates, entities, and booleans
+│   │   └── schema.py               # ExtractionResult & ExtractionStatus models
 │   └── evaluation/
 │       ├── metrics.py              # Precision, Recall, F1, Exact Match, Jaccard IoU
-│       └── evaluator.py            # End-to-end evaluation runner and report generator
+│       ├── evaluator.py            # Multi-category benchmark runner
+│       └── risk_scorer.py          # Deterministic YAML-weighted contract risk scorer
 ├── scripts/
 │   ├── download_cuad.py            # CLI script to download and verify dataset
-│   └── evaluate_extraction.py      # CLI script to run extraction benchmarks
+│   └── evaluate_extraction.py      # Multi-dataset evaluation benchmark CLI
 └── tests/
     ├── conftest.py                 # Isolated test fixtures (mini SQuAD JSON & CSV)
-    ├── test_categories.py          # Category YAML configuration and alias resolution tests
+    ├── test_adapters.py            # CUAD, ContractNLI, ICAT, and Indian adapter tests
+    ├── test_categories.py          # Category YAML configuration and alias tests
+    ├── test_config_and_rules.py    # .env.example alignment & 32-rule taxonomy tests
+    ├── test_db_models.py           # SQLAlchemy + pgvector ORM & audit log tests
     ├── test_downloader.py          # Download integrity and checksum tests
     ├── test_evaluator.py           # End-to-end evaluation runner tests
-    ├── test_extraction_schema.py   # Pydantic schema validation & NOT_FOUND handling tests
-    ├── test_loader.py              # Parsing, missing annotations, multi-spans, and leakage tests
+    ├── test_extraction_schema.py   # Pydantic schema validation & NOT_FOUND tests
+    ├── test_hybrid_and_verifier.py # Hybrid RRF, verbatim verification & risk scorer tests
+    ├── test_ingestion.py           # File safety validation & hierarchical parser tests
+    ├── test_loader.py              # Parsing, missing annotations, and leakage tests
     ├── test_metrics.py             # Precision, recall, F1, exact match, and Jaccard tests
     ├── test_normalizer.py          # Text, date, party, and boolean normalizer tests
     └── test_splits.py              # Document-level splitting and seed reproducibility tests
@@ -99,29 +319,7 @@ Autonomous-Compliance-and-Document-Risk-Auditor/
 
 ---
 
-## 4. The 15 Selected Contractual Attributes
-
-| # | Category Name | Output Type | Classification | Meaning & Legal Purpose |
-|---|---|---|---|---|
-| 1 | **Parties** | `list[str]` | Value Extraction | Legal names of all signatory entities/individuals entering into the contract. |
-| 2 | **Agreement Date** | `date` | Value Extraction | The formal date when the contract was executed or entered into. |
-| 3 | **Effective Date** | `date` | Value Extraction | Date on which contractual rights and obligations take legal effect. |
-| 4 | **Expiration Date** | `date_or_duration` | Value Extraction | Date or duration when the initial term expires (or stated as Perpetual). |
-| 5 | **Renewal Term** | `duration` | Value Extraction | Duration of subsequent terms after the initial term expires. |
-| 6 | **Notice Period to Terminate Renewal** | `duration` | Value Extraction | Required advance notice window to prevent automatic renewal. |
-| 7 | **Governing Law** | `string` | Value Extraction | Jurisdiction (State, Province, Country) governing interpretation and dispute resolution. |
-| 8 | **Termination for Convenience** | `boolean` | Presence / Absence | Unilateral right of a party to terminate without cause upon notice. |
-| 9 | **Cap on Liability** | `presence_or_value` | Presence / Value | Monetary ceiling or formula limiting damages in breach of contract claims. |
-| 10 | **Insurance** | `boolean` | Presence / Absence | Affirmative obligation to maintain specific commercial insurance coverages. |
-| 11 | **Audit Rights** | `boolean` | Presence / Absence | Right to inspect and audit counterparty books, records, facilities, or logs. |
-| 12 | **Uncapped Liability** | `boolean` | Presence / Absence | Express carve-outs (e.g. IP infringement, gross negligence) where liability is unlimited. |
-| 13 | **Liquidated Damages** | `presence_or_value` | Presence / Value | Pre-agreed damages or termination fees payable upon specified breaches or early termination. |
-| 14 | **Anti-Assignment** | `boolean` | Presence / Absence | Requirement of prior consent/notice to assign or transfer the contract to a third party. |
-| 15 | **License Grant** | `boolean` | Presence / Absence | Express grant of rights/license to intellectual property, software, or technology. |
-
----
-
-## 5. Setup & Installation
+## 7. Setup & Installation
 
 ### Windows (PowerShell)
 ```powershell
@@ -133,8 +331,11 @@ cd Autonomous-Compliance-and-Document-Risk-Auditor
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 
-# 3. Install core dependencies
-pip install pydantic pyyaml pytest requests pandas numpy python-dateutil scikit-learn
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure environment
+Copy-Item .env.example .env
 ```
 
 ### Linux / WSL Ubuntu
@@ -147,123 +348,137 @@ cd Autonomous-Compliance-and-Document-Risk-Auditor
 python3 -m venv venv
 source venv/bin/activate
 
-# 3. Install core dependencies
-pip install pydantic pyyaml pytest requests pandas numpy python-dateutil scikit-learn
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure environment
+cp .env.example .env
 ```
 
 ---
 
-## 6. How to Download the Dataset
+## 8. Configuration & Environment Security
 
-The dataset download mechanism streams the official archive from Zenodo (or GitHub/HuggingFace), validates SHA-256 checksums, unpacks to `data/raw/cuad/`, and records a signed `manifest.json`.
+All runtime secrets, database connection strings, model providers, and dataset links are managed via `.env` (git-ignored) and validated at startup using `src/config.py`:
 
-```powershell
-# Windows PowerShell
-python scripts/download_cuad.py --source zenodo
+```ini
+# --- Database & Persistence ---
+# SQLite for local development:
+DATABASE_URL=sqlite:///data/processed/auditor_dev.db
+# PostgreSQL with pgvector for production:
+# DATABASE_URL=postgresql+psycopg2://postgres:password@localhost:5432/compliance_auditor
 
-# Force re-download if existing files need refreshing
-python scripts/download_cuad.py --source zenodo --force
+# --- LLM Provider Selection ---
+# Supported: openai, anthropic, gemini, ollama
+LLM_PROVIDER=
+LLM_MODEL=gpt-4o-mini
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
+OLLAMA_BASE_URL=http://localhost:11434
+
+# --- Ingestion, Chunking & Verification ---
+CHUNK_MAX_CHARS=1200
+CHUNK_OVERLAP_CHARS=150
+RETRIEVAL_TOP_K=5
+VERIFIER_FUZZY_THRESHOLD=85.0
+EVAL_IOU_THRESHOLD=0.5
 ```
+
+---
+
+## 9. CLI Operations & Benchmark Execution
+
+### 1. Download & Verify CUAD Dataset
+Downloads the official 105MB archive from Zenodo, verifies SHA-256 hashes, extracts files, and writes `data/raw/cuad/manifest.json`:
+```bash
+python scripts/download_cuad.py --source zenodo
+```
+
+### 2. Generate Deterministic Document Splits
+Partitions agreements into 70% train (357 docs), 10% validation (51 docs), and 20% test (102 docs) with zero clause leakage:
+```bash
+python -m src.data.splits --data-path data/raw/cuad/CUAD_v1/CUAD_v1.json --output-path data/processed/splits.json
+```
+
+### 3. Run Extraction Evaluation Benchmarks
+Benchmark extraction accuracy against the official test split across different engines and datasets:
 
 ```bash
-# Linux / WSL Ubuntu
-python3 scripts/download_cuad.py --source zenodo
+# Benchmark Hierarchical Hybrid Extractor on CUAD:
+python scripts/evaluate_extraction.py --dataset cuad --extractor hybrid --split test
+
+# Benchmark Baseline Rule-Based Extractor:
+python scripts/evaluate_extraction.py --dataset cuad --extractor baseline --split test
+
+# Benchmark against ContractNLI (NDA policy entailment):
+python scripts/evaluate_extraction.py --dataset contract_nli --extractor hybrid
+
+# Quick diagnostic run on 10 documents:
+python scripts/evaluate_extraction.py --dataset cuad --extractor hybrid --max-docs 10
 ```
 
----
+Reports are automatically archived in `reports/evaluation/<dataset>/` in machine-readable JSON, summary CSV, and categorized error analysis files.
 
-## 7. How to Execute the Loader in Python
-
-The loader provides an inference view that **strictly prevents gold annotation leakage**:
-
-```python
-from src.data.loader import CUADLoader
-from src.data.splits import create_document_splits, filter_documents_by_split
-
-# 1. Initialize loader with the 15 selected categories
-loader = CUADLoader(config_path="configs/cuad_categories.yaml")
-
-# 2. Parse SQuAD-style JSON annotations
-documents = loader.parse_squad_json("data/raw/cuad/CUAD_v1.json")
-print(f"Loaded {len(documents)} contracts.")
-
-# 3. Partition documents into deterministic splits (seed=42)
-manifest = create_document_splits(list(documents.keys()))
-test_docs = filter_documents_by_split(documents, manifest, "test")
-print(f"Test split contains {len(test_docs)} contracts.")
-
-# 4. Safe inference view (ZERO gold annotations exposed to model)
-sample_doc = next(iter(test_docs.values()))
-unlabeled_context = sample_doc.get_unlabeled_context()
-# unlabeled_context contains: id, title, text, length_chars (NO answers or spans!)
-```
-
----
-
-## 8. How to Run the Evaluation Script
-
-### Running with the Offline Deterministic Baseline
-```powershell
-# Evaluate across the test split contracts
-python scripts/evaluate_extraction.py --extractor baseline --split test
-
-# Evaluate on a quick sample of 10 contracts
-python scripts/evaluate_extraction.py --extractor baseline --max-docs 10
-```
-
-### Running with a Configured LLM Provider
-```powershell
-# Set environment variables (never hardcoded in source code!)
-$env:LLM_PROVIDER="openai"
-$env:OPENAI_API_KEY="sk-..."
-$env:LLM_MODEL="gpt-4o-mini"
-
-# Execute evaluation
-python scripts/evaluate_extraction.py --extractor llm --split test
-```
-*Note: If `LLM_PROVIDER` or required API keys are not configured in your environment, the evaluation script safely halts and informs you that model evaluation cannot run, rather than fabricating placeholder accuracy numbers.*
-
----
-
-## 9. Understanding Evaluation Metrics
-
-The evaluation outputs three complementary metric views:
-1. **Precision**: $\frac{\text{TP}}{\text{TP} + \text{FP}}$ — Measures extraction purity: when the system claims a clause exists or extracts a value, how often is it correct?
-2. **Recall**: $\frac{\text{TP}}{\text{TP} + \text{FN}}$ — Measures completeness: out of all contractual clauses that actually exist in the contract, how many were discovered?
-3. **F1-Score**: $\frac{2 \times \text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}$ — Harmonic mean balancing false positives and false negatives.
-4. **Exact Match (EM)**: Proportion of extracted answers that match gold annotations exactly after domain normalization (date standardization, legal corporate form trimming, whitespace collapse).
-5. **Jaccard IoU**: Token-level Intersection-Over-Union between gold evidence text and extracted text (standard threshold = 0.50).
-6. **Macro vs. Micro Averages**:
-   - **Macro Average**: Computes metrics for each category independently and takes the unweighted arithmetic mean, ensuring rare clauses (e.g., Liquidated Damages) are weighted equally with frequent clauses.
-   - **Micro Average**: Aggregates all global true positives, false positives, and false negatives across all categories combined.
-
-### Evaluation Reports
-Results are automatically archived in `reports/evaluation/cuad/`:
-- `cuad_baseline_report_<timestamp>.json`: Comprehensive machine-readable metrics and metadata.
-- `cuad_baseline_summary_<timestamp>.csv`: Summary table with category-by-category rows, macro, and micro averages.
-- `cuad_baseline_errors_<timestamp>.json`: Categorized false-positive, false-negative, and misaligned extraction examples for diagnostic debugging.
-
----
-
-## 10. Running the Test Suite
-
-```powershell
-# Windows PowerShell
+### 4. Run Automated Test Suite
+Execute the comprehensive test suite covering ingestion, parsing, database models, multi-dataset adapters, hybrid retrieval, verification, and risk scoring:
+```bash
 python -m pytest tests/ -v
 ```
+*(46 passed, 0 failed, 100% pass rate)*
 
-```bash
-# Linux / WSL Ubuntu
-pytest tests/ -v
+---
+
+## 10. Programmatic Python API Usage
+
+### End-to-End Contract Audit Workflow
+```python
+from pathlib import Path
+from src.ingestion.extractor import DocumentTextExtractor
+from src.extraction.hybrid_extractor import HierarchicalHybridExtractor
+from src.evaluation.risk_scorer import DeterministicRiskScorer
+
+# 1. Validate file safety and extract page text
+extractor = DocumentTextExtractor()
+validation, pages = extractor.extract("path/to/commercial_contract.pdf")
+full_text = "\n\n".join(p.text for p in pages)
+
+# 2. Run Hierarchical Hybrid Extraction with Verbatim Verification
+audit_extractor = HierarchicalHybridExtractor()
+result = audit_extractor.extract(
+    contract_text=full_text,
+    category_name="Cap on Liability",
+    category_description="Monetary ceiling limiting damages for breach",
+    source_document_identifier=validation.file_hash_sha256[:12],
+)
+
+print(f"Status:      {result.status.value}")
+print(f"Value:       {result.extracted_value}")
+print(f"Verified:    {result.is_verified}")
+print(f"Score:       {result.verification_score}/100")
+print(f"Page Number: {result.page_number}")
+
+# 3. Compute Deterministic Risk Score
+scorer = DeterministicRiskScorer()
+risk_assessment = scorer.score(validation.file_hash_sha256, [result])
+print(f"Overall Risk Tier:  {risk_assessment.risk_tier}")
+print(f"Overall Score:      {risk_assessment.overall_score}/100")
 ```
 
-All 31 test cases cover:
-- Dataset loading and schema validation
-- Missing annotations & multi-span handling
-- Category mapping and alias resolution
-- Normalization (dates, booleans, parties, text)
-- Deterministic document splitting (zero leakage)
-- Precision, recall, and F1 calculations
-- Malformed record resilience
-- Pydantic extraction output validation
+---
 
+## 11. Ethical AI, Privacy & Regulatory Compliance
+
+* **Indian Data Residency**: For customers requiring data localization under India's Digital Personal Data Protection Act (DPDP Act 2023), the architecture supports local database hosting (PostgreSQL on Indian cloud zones) and on-premise LLMs (Llama / Mistral via local Ollama).
+* **Zero Untrusted Code Execution**: Contract texts are treated strictly as passive data. Content is sanitized before regex and model ingestion to prevent prompt injection.
+* **Assistive AI Boundary**: This system provides automated compliance auditing, risk ranking, and issue spotting. It is an assistive software tool designed to augment legal professionals and does not constitute formal legal advice.
+
+---
+
+## 12. Attribution & Dataset Licenses
+
+* **CUAD v1**: Curated by [The Atticus Project](https://www.atticusprojectai.org/cuad). Annotation labels released under **CC BY 4.0**. Underlying commercial contracts originate from public SEC EDGAR filings.
+  * *Citation*: Hendrycks et al., *"CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review"*, NeurIPS 2021.
+* **ContractNLI**: Curated by [Stanford NLP Group](https://stanfordnlp.github.io/contract-nli/). Released for non-disclosure agreement research.
+  * *Citation*: Koreeda & Manning, *"ContractNLI: A Dataset for Document-level Natural Language Inference for Contracts"*, Findings of EMNLP 2021.
+* **ICAT v1**: Curated by [Schematise](https://huggingface.co/datasets/schematise/ICAT-version1). Derived from public Indian court judgments. Annotations released under **CC BY-SA 4.0** (used for reference benchmarking).

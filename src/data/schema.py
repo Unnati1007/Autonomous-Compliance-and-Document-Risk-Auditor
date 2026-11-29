@@ -21,25 +21,36 @@ class EvidenceSpan(BaseModel):
 
 
 class ClauseAnnotation(BaseModel):
-    """Represents the human ground-truth annotation for a single clause category in a contract."""
+    """Represents the human ground-truth annotation for a single clause category or policy rule."""
 
     contract_id: str = Field(..., description="Unique contract identifier.")
-    category_name: str = Field(..., description="Canonical CUAD category name.")
-    is_present: bool = Field(..., description="True if the clause is present in the contract.")
+    category_name: str = Field(..., description="Canonical category or policy hypothesis name.")
+    is_present: bool = Field(..., description="True if the clause is present or entailed/contradicted.")
+    task_type: str = Field(
+        default="span_extraction",
+        description="Annotation paradigm: span_extraction, presence_absence, nli_compliance, dispute_classification.",
+    )
+    nli_label: Optional[str] = Field(
+        default=None,
+        description="For NLI datasets (e.g., ContractNLI): Entailment, Contradiction, or NotMentioned.",
+    )
     answers: List[str] = Field(default_factory=list, description="Extracted answer values / texts.")
     evidence_spans: List[EvidenceSpan] = Field(
         default_factory=list,
         description="Character spans in the document where evidence was annotated.",
     )
-    raw_question: Optional[str] = Field(None, description="Original question prompt from dataset.")
+    raw_question: Optional[str] = Field(None, description="Original question or hypothesis prompt.")
 
 
 class ContractDocument(BaseModel):
-    """Represents a complete contract document with text and optional ground truth annotations."""
+    """Canonical representation of a contract document with optional ground truth annotations."""
 
     id: str = Field(..., description="Unique document ID (e.g., contract title).")
     title: str = Field(..., description="Contract title / filename.")
     text: str = Field(..., description="Full text context of the contract agreement.")
+    source_dataset: str = Field(default="cuad", description="Dataset origin (cuad, contract_nli, icat, custom_indian).")
+    jurisdiction: str = Field(default="US", description="Primary legal jurisdiction (US, India, Global).")
+    doc_type: str = Field(default="commercial_agreement", description="Document class (commercial_agreement, nda, adjudicated_text, vendor_msa).")
     annotations: Dict[str, ClauseAnnotation] = Field(
         default_factory=dict,
         description="Mapping from category_name to ClauseAnnotation.",

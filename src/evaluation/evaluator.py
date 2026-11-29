@@ -69,8 +69,8 @@ class ExtractionEvaluator:
         if config_p.is_file():
             import yaml
             with open(config_p, "r", encoding="utf-8") as f:
-                data = yaml.safe_load(f)
-                for c in data.get("categories", []):
+                data = yaml.safe_load(f) or {}
+                for c in data.get("categories", []) + data.get("rules", []):
                     self.category_descriptions[c["name"]] = c.get("description", "")
 
     def evaluate_documents(

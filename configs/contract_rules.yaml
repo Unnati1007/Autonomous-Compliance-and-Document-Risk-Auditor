@@ -1,0 +1,414 @@
+# Comprehensive Enterprise Contract Risk & Compliance Attribute Taxonomy
+# Expands the initial 15 CUAD categories to 31 attributes across 5 legal risk tiers,
+# covering CUAD (US), ContractNLI (NDA Policy), ICAT (Indian Case Law), and Indian MSAs.
+
+version: "2.0"
+total_rules: 32
+
+severity_weights:
+  CRITICAL: 25
+  HIGH: 15
+  MEDIUM: 8
+  LOW: 3
+
+rules:
+  # ============================================================================
+  # TIER 1: Identity & Term Boilerplate
+  # ============================================================================
+  - rule_code: "ATTR-CORE-01"
+    name: "Parties"
+    cuad_mapping: "Parties"
+    tier: "identity_term"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "list[str]"
+    task_type: "value_extraction"
+    keywords: ["between", "entered into", "by and between", "corporation", "llc", "limited", "pvt ltd"]
+    description: "The two or more legal entities or individuals who signed the contract."
+    extraction_instructions: "Extract full legal entity names of all contracting parties, avoiding generic aliases unless formal names are absent."
+
+  - rule_code: "ATTR-CORE-02"
+    name: "Agreement Date"
+    cuad_mapping: "Agreement Date"
+    tier: "identity_term"
+    severity: "LOW"
+    jurisdiction: "Global"
+    output_type: "date"
+    task_type: "value_extraction"
+    keywords: ["dated as of", "entered into on", "executed on", "this agreement is made"]
+    description: "The formal execution date of the contract."
+    extraction_instructions: "Extract the execution date from the preamble or signature block and normalize to YYYY-MM-DD."
+
+  - rule_code: "ATTR-CORE-03"
+    name: "Effective Date"
+    cuad_mapping: "Effective Date"
+    tier: "identity_term"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "date"
+    task_type: "value_extraction"
+    keywords: ["effective date", "effective as of", "commencement date", "effective immediately"]
+    description: "The date when contractual rights and obligations take legal effect."
+    extraction_instructions: "Extract the operative effective date, distinguishing it from the signature date if different."
+
+  - rule_code: "ATTR-CORE-04"
+    name: "Expiration Date"
+    cuad_mapping: "Expiration Date"
+    tier: "identity_term"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "date_or_duration"
+    task_type: "value_extraction"
+    keywords: ["initial term", "expire on", "shall continue for", "perpetual", "term of this agreement"]
+    description: "When the contract's initial term expires or whether it is perpetual."
+    extraction_instructions: "Extract the expiration date, initial duration, or perpetual status."
+
+  - rule_code: "ATTR-CORE-05"
+    name: "Renewal Term"
+    cuad_mapping: "Renewal Term"
+    tier: "identity_term"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "duration"
+    task_type: "value_extraction"
+    keywords: ["automatically renew", "successive", "renewal term", "extended for"]
+    description: "Duration of automatic or unilateral renewal periods after the initial term."
+    extraction_instructions: "Extract renewal term durations (e.g., 'successive 1-year terms')."
+
+  - rule_code: "ATTR-CORE-06"
+    name: "Notice Period to Terminate Renewal"
+    cuad_mapping: "Notice Period to Terminate Renewal"
+    aliases: ["Notice to Terminate Renewal"]
+    tier: "identity_term"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "duration"
+    task_type: "value_extraction"
+    keywords: ["notice of non-renewal", "prior written notice", "terminate renewal", "days prior to"]
+    description: "Advance notice window required to prevent automatic renewal."
+    extraction_instructions: "Extract exact notice duration (days/months) required to block auto-renewal."
+
+  # ============================================================================
+  # TIER 2: Financial Exposure & High-Liability Attributes
+  # ============================================================================
+  - rule_code: "ATTR-FIN-01"
+    name: "Cap on Liability"
+    cuad_mapping: "Cap on Liability"
+    tier: "financial_liability"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "presence_or_value"
+    task_type: "presence_or_value"
+    keywords: ["aggregate liability", "in no event shall", "exceed", "limitation of liability", "total liability"]
+    description: "Monetary ceiling or formula capping damages for breach of contract."
+    extraction_instructions: "Identify whether liability is capped and extract the cap amount or formula (e.g., 'fees paid in prior 12 months')."
+
+  - rule_code: "ATTR-FIN-02"
+    name: "Uncapped Liability"
+    cuad_mapping: "Uncapped Liability"
+    tier: "financial_liability"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["shall not apply to", "unlimited liability", "uncapped", "except for", "gross negligence", "willful misconduct"]
+    description: "Carve-outs or express terms rendering a party's liability unlimited for specific breaches."
+    extraction_instructions: "Check for liability cap carve-outs (IP infringement, confidentiality, gross negligence, indemnification)."
+
+  - rule_code: "ATTR-FIN-03"
+    name: "Liquidated Damages"
+    cuad_mapping: "Liquidated Damages"
+    tier: "financial_liability"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "presence_or_value"
+    task_type: "presence_or_value"
+    keywords: ["liquidated damages", "termination fee", "penalty", "genuine pre-estimate", "forfeiture"]
+    description: "Pre-agreed monetary damages or early termination fees payable upon breach."
+    extraction_instructions: "Extract liquidated damages sums, formulas, or early termination fee clauses."
+
+  - rule_code: "ATTR-FIN-04"
+    name: "Indemnification Scope"
+    cuad_mapping: null
+    tier: "financial_liability"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "presence_or_value"
+    task_type: "presence_or_value"
+    keywords: ["indemnify", "hold harmless", "defend", "third-party claims", "indemnification"]
+    description: "Obligation of one party to defend, indemnify, and hold harmless the counterparty against claims and losses."
+    extraction_instructions: "Identify indemnification obligations, covered claims (IP, bodily injury, breach), and whether mutual or one-sided."
+
+  - rule_code: "ATTR-FIN-05"
+    name: "Consequential Damages Waiver"
+    cuad_mapping: null
+    tier: "financial_liability"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["consequential", "incidental", "indirect", "special damages", "punitive", "lost profits"]
+    description: "Exclusion of indirect, incidental, special, punitive, or lost-profit damages."
+    extraction_instructions: "Verify whether indirect/consequential damages are disclaimed and note any carve-outs."
+
+  - rule_code: "ATTR-FIN-06"
+    name: "Payment Terms & Late Interest"
+    cuad_mapping: null
+    tier: "financial_liability"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "value_extraction"
+    task_type: "value_extraction"
+    keywords: ["net 30", "net 60", "invoice", "interest", "overdue", "late payment", "milestone"]
+    description: "Invoicing timelines, payment due windows, and interest penalties on overdue sums."
+    extraction_instructions: "Extract payment window (e.g., Net 30) and late fee interest rate."
+
+  - rule_code: "ATTR-FIN-07"
+    name: "Price Restrictions"
+    cuad_mapping: "Price Restrictions"
+    tier: "financial_liability"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["raise prices", "price increase", "cpi", "pricing restriction", "fees shall not exceed"]
+    description: "Restrictions on raising or reducing fees/prices for goods or services."
+    extraction_instructions: "Determine whether prices are locked or capped during the agreement term."
+
+  - rule_code: "ATTR-FIN-08"
+    name: "Most Favored Nation"
+    cuad_mapping: "Most Favored Nation"
+    tier: "financial_liability"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["most favored", "no less favorable", "better terms", "lowest price"]
+    description: "Clause entitling buyer to terms as favorable as those offered to any third party."
+    extraction_instructions: "Determine if an MFN pricing or terms parity obligation exists."
+
+  # ============================================================================
+  # TIER 3: Operational, Commercial & Exit Risks
+  # ============================================================================
+  - rule_code: "ATTR-OPS-01"
+    name: "Termination for Convenience"
+    cuad_mapping: "Termination for Convenience"
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["without cause", "for convenience", "at any time upon", "sole discretion terminate"]
+    description: "Right of a party to terminate the agreement without cause upon notice."
+    extraction_instructions: "Identify if unilateral termination without cause is allowed, by whom, and the notice window."
+
+  - rule_code: "ATTR-OPS-02"
+    name: "Termination for Cause & Cure"
+    cuad_mapping: null
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "value_extraction"
+    task_type: "value_extraction"
+    keywords: ["material breach", "cure period", "fail to cure", "days after written notice", "insolvency"]
+    description: "Conditions and cure window required to terminate for material breach."
+    extraction_instructions: "Extract the cure window duration (e.g., 30 days) for material breach."
+
+  - rule_code: "ATTR-OPS-03"
+    name: "Insurance"
+    cuad_mapping: "Insurance"
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["insurance", "commercial general liability", "workers compensation", "errors and omissions", "cyber liability"]
+    description: "Requirement for one party to maintain specified insurance coverage for the counterparty's benefit."
+    extraction_instructions: "Determine if insurance policies are mandated and extract coverage minimums if specified."
+
+  - rule_code: "ATTR-OPS-04"
+    name: "Audit Rights"
+    cuad_mapping: "Audit Rights"
+    tier: "operational_commercial"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["audit", "books and records", "inspect", "compliance verification", "examination"]
+    description: "Right to inspect or audit counterparty accounting records, compliance logs, or facilities."
+    extraction_instructions: "Determine if audit rights exist and note frequency/notice limits."
+
+  - rule_code: "ATTR-OPS-05"
+    name: "Anti-Assignment"
+    cuad_mapping: "Anti-Assignment"
+    tier: "operational_commercial"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["assign", "assignment", "prior written consent", "transfer", "operation of law", "change of control"]
+    description: "Requirement of consent or notice if the contract is assigned to a third party."
+    extraction_instructions: "Determine whether assignment is prohibited or requires consent, including M&A/change-of-control triggers."
+
+  - rule_code: "ATTR-OPS-06"
+    name: "Change of Control"
+    cuad_mapping: "Change of Control"
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["change of control", "merger", "acquisition", "sale of substantially all assets", "voting stock"]
+    description: "Termination, consent, or notice triggered by a party undergoing a change of control."
+    extraction_instructions: "Check whether merger or ownership change triggers termination or consent obligations."
+
+  - rule_code: "ATTR-OPS-07"
+    name: "Non-Compete"
+    cuad_mapping: "Non-Compete"
+    tier: "operational_commercial"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["compete", "non-compete", "competing product", "restricted territory", "restraint of trade"]
+    description: "Restriction prohibiting a party from competing in a geography, market, or technology sector."
+    extraction_instructions: "Identify non-compete covenants (note: in India, post-term non-competes face strict Section 27 scrutiny)."
+
+  - rule_code: "ATTR-OPS-08"
+    name: "No-Solicit of Employees"
+    cuad_mapping: "No-Solicit of Employees"
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["solicit", "hire", "recruit", "employees", "contractors", "induce to leave"]
+    description: "Restriction on soliciting or hiring counterparty employees or contractors."
+    extraction_instructions: "Determine if employee non-solicitation applies during or post-termination."
+
+  - rule_code: "ATTR-OPS-09"
+    name: "Exclusivity"
+    cuad_mapping: "Exclusivity"
+    tier: "operational_commercial"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["exclusive", "exclusivity", "sole provider", "all requirements", "prohibited from purchasing"]
+    description: "Exclusive dealing or procurement commitments restricting work with third parties."
+    extraction_instructions: "Check whether the agreement establishes exclusive supply, purchase, or distribution rights."
+
+  # ============================================================================
+  # TIER 4: Intellectual Property, Confidentiality & Data Privacy
+  # ============================================================================
+  - rule_code: "ATTR-IP-01"
+    name: "License Grant"
+    cuad_mapping: "License Grant"
+    tier: "ip_privacy"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["grants", "license", "non-exclusive", "royalty-free", "sublicense", "worldwide"]
+    description: "Express grant of license to IP, software, patents, or trademarks."
+    extraction_instructions: "Identify license grant terms including exclusivity, revocability, and sublicensing."
+
+  - rule_code: "ATTR-IP-02"
+    name: "IP Ownership Assignment"
+    cuad_mapping: "IP Ownership Assignment"
+    tier: "ip_privacy"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["intellectual property", "work made for hire", "hereby assigns", "deliverables", "sole property"]
+    description: "Assignment of intellectual property created under the contract to the counterparty."
+    extraction_instructions: "Check if newly created IP/deliverables are assigned to client or retained by vendor."
+
+  - rule_code: "ATTR-IP-03"
+    name: "Data Protection & Privacy"
+    cuad_mapping: null
+    tier: "ip_privacy"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "presence_or_value"
+    task_type: "presence_or_value"
+    keywords: ["personal data", "dpdp", "gdpr", "data breach", "data processing", "sub-processor", "privacy"]
+    description: "Data protection compliance obligations (Indian DPDP Act 2023, GDPR) and breach notification duties."
+    extraction_instructions: "Extract privacy obligations, data localization terms, and breach notification SLAs."
+
+  - rule_code: "ATTR-IP-04"
+    name: "Confidentiality & Survival"
+    cuad_mapping: null
+    contract_nli_mapping: "Survival of obligations"
+    tier: "ip_privacy"
+    severity: "HIGH"
+    jurisdiction: "Global"
+    output_type: "presence_or_value"
+    task_type: "nli_compliance"
+    keywords: ["confidential information", "non-disclosure", "survive termination", "proprietary", "trade secret"]
+    description: "Confidentiality obligations, standard exclusions, and survival period post-termination."
+    extraction_instructions: "Verify confidentiality obligations and extract post-termination survival duration."
+
+  - rule_code: "ATTR-IP-05"
+    name: "Source Code Escrow"
+    cuad_mapping: "Source Code Escrow"
+    tier: "ip_privacy"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["escrow", "source code", "release condition", "bankruptcy", "escrow agent"]
+    description: "Requirement to deposit software source code with a third-party escrow agent."
+    extraction_instructions: "Determine if source code escrow is mandated and identify release triggers."
+
+  # ============================================================================
+  # TIER 5: Dispute Resolution, Jurisdiction & Regional Compliance (India/Global)
+  # ============================================================================
+  - rule_code: "ATTR-DISP-01"
+    name: "Governing Law"
+    cuad_mapping: "Governing Law"
+    tier: "dispute_jurisdiction"
+    severity: "CRITICAL"
+    jurisdiction: "Global"
+    output_type: "string"
+    task_type: "value_extraction"
+    keywords: ["governed by", "laws of", "state of", "republic of india", "construed in accordance"]
+    description: "Jurisdiction whose substantive laws govern the interpretation and enforcement of the contract."
+    extraction_instructions: "Extract the governing state, province, or country (e.g., 'India', 'State of Delaware')."
+
+  - rule_code: "ATTR-DISP-02"
+    name: "Dispute Resolution & Arbitration"
+    cuad_mapping: null
+    tier: "dispute_jurisdiction"
+    severity: "HIGH"
+    jurisdiction: "India/Global"
+    output_type: "value_extraction"
+    task_type: "value_extraction"
+    keywords: ["arbitration", "arbitrator", "seat of arbitration", "conciliat", "siac", "mcia", "arbitration and conciliation act"]
+    description: "Mechanism for resolving disputes, arbitral institution, seat, and governing arbitration statute."
+    extraction_instructions: "Extract whether disputes go to arbitration or courts, the seat/venue (e.g. Mumbai, Bengaluru, Singapore), and governing rules."
+
+  - rule_code: "ATTR-DISP-03"
+    name: "Force Majeure"
+    cuad_mapping: null
+    tier: "dispute_jurisdiction"
+    severity: "MEDIUM"
+    jurisdiction: "Global"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["force majeure", "act of god", "beyond reasonable control", "pandemic", "government order"]
+    description: "Clause excusing performance delays caused by extraordinary events beyond a party's control."
+    extraction_instructions: "Determine if a Force Majeure clause is present and whether termination is permitted after prolonged delay."
+
+  - rule_code: "ATTR-DISP-04"
+    name: "Stamp Duty & Enforceability"
+    cuad_mapping: null
+    tier: "dispute_jurisdiction"
+    severity: "HIGH"
+    jurisdiction: "India"
+    output_type: "boolean"
+    task_type: "presence_absence"
+    keywords: ["stamp duty", "indian stamp act", "registration charges", "adequately stamped", "borne by"]
+    description: "Allocation of stamp duty and registration costs required for admissibility under Indian law."
+    extraction_instructions: "Check for stamp duty allocation or execution formalities (critical under Indian Stamp Act 1899)."
