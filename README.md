@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-Framework-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=flat&logo=postgresql&logoColor=white)](https://github.com/pgvector/pgvector)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-Pytest%2047%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-Pytest%2049%20Passed-brightgreen.svg)]()
 
 > **An enterprise-grade, explainable AI platform for automated legal contract compliance auditing, liability exposure analysis, cross-document contradiction detection, and evidence-backed risk reporting.**
 
@@ -430,12 +430,14 @@ Reports are automatically archived in `reports/evaluation/<dataset>/` in machine
 | **Micro F1** | `0.3403` | Milestone 1 offline benchmark baseline |
 | **Macro F1** | `0.2503` | Unweighted average across all 15 CUAD categories |
 
+*(Initial 3-contract live diagnostic run with `HierarchicalHybridExtractor` + Gemini `gemini-3.5-flash-lite` reached **Micro Precision `0.8750`**, **Micro Recall `0.8235`**, **Micro F1 `0.8485`**, **Macro F1 `0.7333`**.)*
+
 ### 4. Run Automated Test Suite
 Execute the comprehensive test suite covering ingestion, parsing, database models, multi-dataset adapters, hybrid retrieval, verification, and risk scoring:
 ```bash
 python -m pytest tests/ -v
 ```
-*(47 passed, 0 failed, 100% pass rate)*
+*(49 passed, 0 failed, 100% pass rate)*
 
 ---
 
